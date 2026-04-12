@@ -1,27 +1,27 @@
 #********************************************************************************************************
-#                                              uC/OS-II
-#                                        The Real-Time Kernel
+#                                                uC/OS-II
+#                                          The Real-Time Kernel
 #
-#                    Copyright 1992-2021 Silicon Laboratories Inc. www.silabs.com
+#                    Copyright 1992-2020 Silicon Laboratories Inc. www.silabs.com
 #
-#                                 SPDX-License-Identifier: APACHE-2.0
+#                                   SPDX-License-Identifier: APACHE-2.0
 #
-#               This software is subject to an open source license and is distributed by
-#                Silicon Laboratories Inc. pursuant to the terms of the Apache License,
-#                    Version 2.0 available at www.apache.org/licenses/LICENSE-2.0.
+#                This software is subject to an open source license and is distributed by
+#                 Silicon Laboratories Inc. pursuant to the terms of the Apache License,
+#                     Version 2.0 available at www.apache.org/licenses/LICENSE-2.0.
 #
 #********************************************************************************************************
 
 #********************************************************************************************************
 #
-#                                        Freescale  MPC56xx-VLE
+#                                         Freescale  MPC56xx-VLE
 #
 # Filename : os_cpu_a.inc
 # Version  : V2.93.01
 #********************************************************************************************************
 
 #*********************************************************************************************************
-#*                                              DEFINES
+#* DEFINES
 #*********************************************************************************************************
 
     .equ OS_SAVE_CONTEXT_WITH_FPRS,     1                       # Set to 1 for Floating Point Support; also set in os_cpu.h
@@ -35,7 +35,7 @@
 
 
 #*********************************************************************************************************
-#*                                         STACK FRAME DEFINITION
+#* STACK FRAME DEFINITION
 #*********************************************************************************************************
 
     .equ XR1     ,0
@@ -119,25 +119,29 @@
     .equ XPAD3   ,XPAD2+4
     .equ XMSR    ,XPAD3+4
 
-    .equ STACK_FRAME_SIZE   ,XMSR+4
-
+    # Force STACK_FRAME_SIZE to be 8-byte aligned
+    .equ STACK_FRAME_RAW    ,XMSR+4
+    .equ STACK_FRAME_SIZE   ,(STACK_FRAME_RAW + 7) & ~7
 
 #*********************************************************************************************************
-#*                                         PROLOGUE DEFINITION
+#* PROLOGUE DEFINITION
 #*********************************************************************************************************
 prologue:       .macro
-        e_add2i. r1, -STACK_FRAME_SIZE
-        e_stwu  r1,    0(r1)
+        # [FIX] Decouple operations to avoid 8-bit offset limit (-128 to 127) of e_stwu
+        # 1. Save previous r1 (Back-chain) to the future stack location
+        e_stw   r1, -STACK_FRAME_SIZE(r1)
+        # 2. Update r1 to the new stack address (Supports 16-bit immediate)
+        e_add16i r1, r1, -STACK_FRAME_SIZE
+        # 3. Save r0
         e_stw   r0,  XR0(r1)
 
     .if OS_SAVE_CONTEXT_WITH_FPRS
-        mfmsr   r0                                              # System Call (sc) clears the SPE bit ...
-        e_or2is r0,  0x0200                                     # ... therefore set them first
-        e_or2i  r0,  0x0000
+        mfmsr   r0                                              
+        e_or2is r0,  0x0200
         mtmsr   r0
         se_isync
 
-        evstdd  r2,  XR2(r1)                                    # Store GPR as 64bit Register
+        evstdd  r2,  XR2(r1)                                    # Store GPR as 64-bit Register
         evstdd  r3,  XR3(r1)
         evstdd  r4,  XR4(r1)
         evstdd  r5,  XR5(r1)
@@ -168,7 +172,7 @@ prologue:       .macro
         evstdd  r30, XR30(r1)
         evstdd  r31, XR31(r1)
     .else
-        e_stw   r2,  XR2(r1)                                    # Store GPR as 32bit Register
+        e_stw   r2,  XR2(r1)                                    # Store GPR as 32-bit Register
         e_stw   r3,  XR3(r1)
         e_stw   r4,  XR4(r1)
         e_stw   r5,  XR5(r1)
@@ -232,13 +236,13 @@ prologue:       .macro
 
 
 #*********************************************************************************************************
-#*                                         EPILOGUE DEFINITION
+#* EPILOGUE DEFINITION
 #*********************************************************************************************************
 epilogue:       .macro
         wrteei  0
 
     .if OS_SAVE_CONTEXT_WITH_FPRS
-        evldd   r2,  XR2(r1)                                    # Load GPR as 64bit Register
+        evldd   r2,  XR2(r1)                                    # Load GPR as 64-bit Register
         evldd   r3,  XR3(r1)
         evldd   r4,  XR4(r1)
         evldd   r5,  XR5(r1)
@@ -269,7 +273,7 @@ epilogue:       .macro
         evldd   r30, XR30(r1)
         evldd   r31, XR31(r1)
     .else
-        e_lwz   r2,  XR2(r1)                                    # Load GPR as 32bit Register
+        e_lwz   r2,  XR2(r1)                                    # Load GPR as 32-bit Register
         e_lwz   r3,  XR3(r1)
         e_lwz   r4,  XR4(r1)
         e_lwz   r5,  XR5(r1)
@@ -322,10 +326,12 @@ epilogue:       .macro
         mtspr   SPEFSCR,r0
 
         e_lwz   r0,  XR0(r1)
-        e_add2i. r1, STACK_FRAME_SIZE
+        
+        # [FIX] Use e_add16i instead of e_add2i. to preserve Condition Register flags
+        e_add16i r1, r1, STACK_FRAME_SIZE
     .endm
 
 
 #*********************************************************************************************************
-#*                                   CPU ASSEMBLY PORT INCLUDE FILE END
+#* CPU ASSEMBLY PORT INCLUDE FILE END
 #*********************************************************************************************************
