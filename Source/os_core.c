@@ -345,11 +345,11 @@ INT16U  OSEventPendMulti (OS_EVENT  **pevents_pend,
 #endif
 
 #if (OS_ARG_CHK_EN > 0u)
-    if (pevents_pend == (OS_EVENT **)0) {               /* Validate 'pevents_pend'                     */
+    if (pevents_pend == (OS_EVENT **)0) {               /* Validate 'pevents_pend' array pointer       */
        *perr =  OS_ERR_PEVENT_NULL;
         return (0u);
     }
-    if (*pevents_pend  == (OS_EVENT *)0) {              /* Validate 'pevents_pend'                     */
+    if (*pevents_pend  == (OS_EVENT *)0) {              /* Validate 'pevents_pend' is not empty        */
        *perr =  OS_ERR_PEVENT_NULL;
         return (0u);
     }
