@@ -115,6 +115,10 @@ OS_MEM  *OSMemCreate (void   *addr,
         *perr = OS_ERR_MEM_INVALID_SIZE;
         return ((OS_MEM *)0);
     }
+    if ((blksize & (sizeof(void *) - 1u)) != 0u) {    /* Must be a multiple of pointer size            */
+        *perr = OS_ERR_MEM_INVALID_SIZE;
+        return ((OS_MEM *)0);
+    }
 #endif
     OS_ENTER_CRITICAL();
     pmem = OSMemFreeList;                             /* Get next free memory partition                */
